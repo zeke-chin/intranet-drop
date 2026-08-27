@@ -1,0 +1,5 @@
+/intranet-drop
+/intranet-drop-arm64
+/data/
+*.exe
+.env

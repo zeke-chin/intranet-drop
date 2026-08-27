@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1976d2" />
+  <title>内网投递</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231976d2'/%3E%3Cpath fill='%23fff' d='M10 8h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zm2 4v2h8v-2h-8zm0 5v2h8v-2h-8z'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="app">
+    <div class="drawer" id="drawer">
+      <div class="drawer__scrim" id="scrim"></div>
+      <nav class="drawer__panel" aria-label="菜单">
+        <a class="nav-item is-on" href="#/" data-route="/">
+          <span class="nav-item__icon" data-icon="paste"></span>
+          <span>剪贴板</span>
+        </a>
+        <a class="nav-item" href="#/device" data-route="/device">
+          <span class="nav-item__icon" data-icon="devices"></span>
+          <span>设备列表</span>
+        </a>
+        <a class="nav-item" href="#/about" data-route="/about">
+          <span class="nav-item__icon" data-icon="info"></span>
+          <span>关于</span>
+        </a>
+      </nav>
+    </div>
+
+    <header class="bar">
+      <button type="button" class="icon-btn" id="menuBtn" aria-label="打开菜单"></button>
+      <h1 class="bar__title">内网投递</h1>
+      <button type="button" class="icon-btn" id="connBtn" aria-label="连接状态" title="连接中"></button>
+    </header>
+
+    <main class="main">
+      <section class="page" id="page-home">
+        <div class="home">
+          <div class="composer" id="composer">
+            <div class="composer__bar">
+              <button type="button" class="icon-btn icon-btn--dark" id="composerClose" aria-label="关闭"></button>
+              <h2 class="composer__title" id="composerTitle">发送文本</h2>
+            </div>
+            <div class="composer__body">
+              <div class="send-block" id="sendText">
+                <h2 class="headline">发送文本</h2>
+                <div class="field">
+                  <textarea id="text" rows="6" placeholder="请输入需要发送的文本" autocomplete="off"></textarea>
+                  <div class="field__counter" id="textCount">0 / 0</div>
+                </div>
+                <div class="send-block__actions">
+                  <button type="button" class="btn" id="sendTextBtn" disabled>发送</button>
+                </div>
+              </div>
+              <hr class="divider" />
+              <div class="send-block" id="sendFile">
+                <h2 class="headline">发送文件</h2>
+                <div class="dropzone" id="dropzone">
+                  <div class="dropzone__empty" id="fileEmpty">
+                    <button type="button" class="btn btn--text" id="pickFile">
+                      选择要发送的文件<span class="desk-only">（支持拖拽和 Ctrl+V 粘贴截图）</span>
+                      <small>文件大小限制：<span id="fileLimitLabel">—</span></small>
+                    </button>
+                    <input id="file" class="sr-only" type="file" multiple />
+                  </div>
+                  <div class="dropzone__queue" id="fileQueue" hidden></div>
+                </div>
+                <div class="progress" id="progress" hidden><i></i></div>
+                <div class="send-block__actions">
+                  <button type="button" class="btn" id="sendFileBtn" disabled>发送</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="received" id="received"></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-device" hidden>
+        <div class="narrow">
+          <h2 class="headline">已连接的设备列表</h2>
+          <p class="sub" id="deviceSummary">未连接到服务器。</p>
+          <div class="device-list" id="deviceList"></div>
+        </div>
+      </section>
+
+      <section class="page page--center" id="page-about" hidden>
+        <div class="about">
+          <p class="headline">内网投递 <span id="aboutVersion"></span></p>
+          <p>在局域网内互传纯文本和文件的投递箱<br>即开即用的网页版，无须安装 APP</p>
+        </div>
+      </section>
+    </main>
+
+    <div class="dial" id="dial">
+      <div class="dial__actions" id="dialActions" hidden>
+        <button type="button" class="fab fab--mini" data-mode="file" aria-label="发送文件"></button>
+        <button type="button" class="fab fab--mini" data-mode="text" aria-label="发送文本"></button>
+      </div>
+      <button type="button" class="fab" id="fab" aria-label="发送"></button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>

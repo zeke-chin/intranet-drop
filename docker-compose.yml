@@ -1,0 +1,17 @@
+services:
+  drop:
+    build: .
+    container_name: intranet-drop
+    restart: unless-stopped
+    environment:
+      HOST: "0.0.0.0"
+      PORT: ${PORT:-8080}
+      DATA_DIR: /data
+      TEXT_LIMIT: ${TEXT_LIMIT:-16384}
+      FILE_EXPIRE: ${FILE_EXPIRE:-3600}
+      FILE_CHUNK: ${FILE_CHUNK:-1048576}
+      FILE_LIMIT: ${FILE_LIMIT:-104857600}
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    volumes:
+      - ./data:/data
