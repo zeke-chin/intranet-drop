@@ -11,7 +11,8 @@
 复制 `.env.example` 为 `.env` 后按需修改，然后：
 
 ```bash
-CGO_ENABLED=0 go build -ldflags="-s -w" -o intranet-drop .
+make dev      # go run .
+make build    # 编译出 ./intranet-drop
 ./intranet-drop
 ```
 
@@ -29,12 +30,6 @@ CGO_ENABLED=0 go build -ldflags="-s -w" -o intranet-drop .
 | `FILE_EXPIRE` | `1` | 过期时间（天），仅在超出 `DATA_QUOTA` 时生效 |
 | `FILE_CHUNK` | `1048576` | 上传分片 / 解析缓冲（字节），不超过 5 MB |
 | `FILE_LIMIT` | `104857600` | 单文件大小限制（字节） |
-
-交叉编译（无 CGO）：
-
-```bash
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" -o intranet-drop-arm64 .
-```
 
 ## Docker Compose
 

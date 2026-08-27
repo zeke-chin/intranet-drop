@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	_ "embed"
 	"fmt"
 	"log/slog"
 	"net"
@@ -11,7 +12,10 @@ import (
 	"unicode/utf8"
 )
 
-const Version = "0.1.0"
+//go:embed VERSION
+var versionFile string
+
+var Version = strings.TrimSpace(versionFile)
 
 type Config struct {
 	Host       string
