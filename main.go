@@ -31,13 +31,8 @@ func main() {
 	}
 	defer store.Close()
 
-	if n, err := store.Cleanup(); err != nil {
-		slog.Error("startup cleanup", "err", err)
-	} else if n > 0 {
-		slog.Info("cleaned expired", "n", n)
-	}
-
 	h := &handler{store: store, hub: newHub(), cfg: cfg}
+	h.reap("startup")
 
 	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
@@ -76,11 +71,7 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if n, err := store.Cleanup(); err != nil {
-					slog.Error("cleanup", "err", err)
-				} else if n > 0 {
-					slog.Info("cleaned expired", "n", n)
-				}
+				h.reap("tick")
 			}
 		}
 	}()
@@ -92,9 +83,12 @@ func main() {
 		_ = srv.Shutdown(c)
 	}()
 
+	used, _ := store.DiskUsage()
 	slog.Info("listening",
 		"addr", cfg.Addr(),
 		"data", abs(cfg.DataDir),
+		"data_quota", cfg.DataQuota,
+		"data_used", used,
 		"text_limit", cfg.TextLimit,
 		"file_expire", cfg.FileExpire,
 		"file_limit", cfg.FileLimit,
@@ -162,12 +156,9 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	expireSec := h.cfg.FileExpire
+	expireDays := h.cfg.FileExpire
 	if days, err := strconv.Atoi(r.FormValue("expire_days")); err == nil && days >= 1 {
-		if days > 365 {
-			days = 365
-		}
-		expireSec = int64(days) * 86400
+		expireDays = days
 	}
 
 	text := strings.TrimSpace(r.FormValue("text"))
@@ -177,7 +168,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, fmt.Sprintf("文本长度不能超过 %d 字", h.cfg.TextLimit))
 			return
 		}
-		it, err := h.store.CreateText(text, expireSec)
+		it, err := h.store.CreateText(text, expireDays)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, "保存文本失败")
 			return
@@ -204,7 +195,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 				name = "unnamed"
 			}
 			mime := fh.Header.Get("Content-Type")
-			it, err := h.store.CreateFile(name, mime, expireSec, f, fh.Size)
+			it, err := h.store.CreateFile(name, mime, expireDays, f, fh.Size)
 			f.Close()
 			if err != nil {
 				writeErr(w, http.StatusInternalServerError, "保存文件失败")
@@ -220,7 +211,22 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 	for _, it := range created {
 		h.hub.Broadcast("receive", it)
 	}
+	h.reap("upload")
 	writeJSON(w, http.StatusCreated, map[string]any{"items": created})
+}
+
+func (h *handler) reap(reason string) {
+	ids, err := h.store.Cleanup(h.cfg.DataQuota)
+	if err != nil {
+		slog.Error("cleanup", "err", err, "reason", reason)
+		return
+	}
+	for _, id := range ids {
+		h.hub.Broadcast("revoke", map[string]string{"id": id})
+	}
+	if len(ids) > 0 {
+		slog.Info("cleaned expired", "n", len(ids), "reason", reason)
+	}
 }
 
 func (h *handler) delete(w http.ResponseWriter, r *http.Request) {

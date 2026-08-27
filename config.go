@@ -17,8 +17,9 @@ type Config struct {
 	Host       string
 	Port       int
 	DataDir    string
+	DataQuota  int64
 	TextLimit  int
-	FileExpire int64
+	FileExpire int
 	FileChunk  int64
 	FileLimit  int64
 }
@@ -76,6 +77,7 @@ func (c Config) Public() map[string]any {
 			"expire": c.FileExpire,
 			"chunk":  c.FileChunk,
 			"limit":  c.FileLimit,
+			"quota":  c.DataQuota,
 		},
 	}
 }
@@ -100,9 +102,13 @@ func loadConfig() Config {
 		textLimit = 16384
 	}
 
-	fileExpire := envInt64("FILE_EXPIRE", 3600)
+	fileExpire := envInt("FILE_EXPIRE", 1)
 	if fileExpire < 1 {
-		fileExpire = 3600
+		fileExpire = 1
+	}
+	if fileExpire > 365 {
+		slog.Warn("FILE_EXPIRE 单位是天，已截断为 365", "days", fileExpire)
+		fileExpire = 365
 	}
 
 	fileChunk := envInt64("FILE_CHUNK", 1048576)
@@ -120,15 +126,58 @@ func loadConfig() Config {
 		fileLimit = 104857600
 	}
 
+	dataQuota := parseSize(env("DATA_QUOTA", "1G"), 1<<30)
+	if dataQuota < 1 {
+		dataQuota = 1 << 30
+	}
+	if fileLimit > dataQuota {
+		slog.Warn("FILE_LIMIT 大于 DATA_QUOTA，单文件可能直接撑满限额", "file_limit", fileLimit, "data_quota", dataQuota)
+	}
+
 	return Config{
 		Host:       host,
 		Port:       port,
 		DataDir:    env("DATA_DIR", "./data"),
+		DataQuota:  dataQuota,
 		TextLimit:  textLimit,
 		FileExpire: fileExpire,
 		FileChunk:  fileChunk,
 		FileLimit:  fileLimit,
 	}
+}
+
+func parseSize(s string, def int64) int64 {
+	s = strings.ReplaceAll(strings.TrimSpace(s), " ", "")
+	if s == "" {
+		return def
+	}
+	t := strings.ToUpper(s)
+	mult := int64(1)
+	switch {
+	case strings.HasSuffix(t, "GB"):
+		mult, t = 1<<30, strings.TrimSuffix(t, "GB")
+	case strings.HasSuffix(t, "G"):
+		mult, t = 1<<30, strings.TrimSuffix(t, "G")
+	case strings.HasSuffix(t, "MB"):
+		mult, t = 1<<20, strings.TrimSuffix(t, "MB")
+	case strings.HasSuffix(t, "M"):
+		mult, t = 1<<20, strings.TrimSuffix(t, "M")
+	case strings.HasSuffix(t, "KB"):
+		mult, t = 1<<10, strings.TrimSuffix(t, "KB")
+	case strings.HasSuffix(t, "K"):
+		mult, t = 1<<10, strings.TrimSuffix(t, "K")
+	case strings.HasSuffix(t, "B"):
+		t = strings.TrimSuffix(t, "B")
+	}
+	n, err := strconv.ParseFloat(t, 64)
+	if err != nil || n < 1 {
+		return def
+	}
+	v := int64(n * float64(mult))
+	if v < 1 {
+		return def
+	}
+	return v
 }
 
 func loadDotEnv(path string) {
@@ -188,14 +237,6 @@ func envInt64(k string, d int64) int64 {
 		}
 	}
 	return d
-}
-
-func expireDaysOf(sec int64) int {
-	days := int((sec + 86399) / 86400)
-	if days < 1 {
-		return 1
-	}
-	return days
 }
 
 func fmtSize(n int64) string {

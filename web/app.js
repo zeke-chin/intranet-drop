@@ -49,7 +49,7 @@
 
   const state = {
     route: "/",
-    config: { version: "0.1.0", text: { limit: 16384 }, file: { expire: 3600, chunk: 1048576, limit: 104857600 } },
+    config: { version: "0.1.0", text: { limit: 16384 }, file: { expire: 1, chunk: 1048576, limit: 104857600, quota: 1073741824 } },
     items: [],
     devices: [],
     files: [],
@@ -148,6 +148,7 @@
     const limit = state.config.text.limit || 0;
     textCount.textContent = `${runeCount(textEl.value)} / ${limit}`;
     $("#fileLimitLabel").textContent = prettySize(state.config.file.limit || 0);
+    $("#quotaLabel").textContent = prettySize(state.config.file.quota || 0);
     $("#aboutVersion").textContent = state.config.version || "";
     updateSendEnabled();
   }
@@ -215,10 +216,6 @@
     renderQueue();
   }
 
-  function expired(it) {
-    return Date.now() / 1000 > it.expires_at;
-  }
-
   function renderList() {
     if (!state.items.length) {
       receivedEl.innerHTML = `<div class="empty">这里空空的</div>`;
@@ -247,7 +244,6 @@
         ${open ? `<div class="item__expand">${escapeHtml(it.body || "")}</div>` : ""}
       </article>`;
     }
-    const gone = expired(it);
     const thumb = it.kind === "image"
       ? `<img class="thumb" src="/api/items/${it.id}/file" alt="" loading="lazy">`
       : "";
@@ -258,12 +254,12 @@
       <div class="item">
         ${thumb}
         <div class="item__body" data-toggle="${it.id}">
-          <div class="item__title${gone ? " is-expired" : ""}" title="${escapeHtml(it.filename || it.title || "")}">${escapeHtml(it.filename || it.title || "未命名")}</div>
-          <div class="item__caption">${prettySize(it.size)} | ${gone ? "已" : "将"}于 ${formatTimestamp(it.expires_at)} 过期</div>
+          <div class="item__title" title="${escapeHtml(it.filename || it.title || "")}">${escapeHtml(it.filename || it.title || "未命名")}</div>
+          <div class="item__caption">${prettySize(it.size)} | 超额后 ${formatTimestamp(it.expires_at)} 可清理</div>
         </div>
         <div class="item__actions">
           ${it.kind === "image" ? `<button type="button" class="icon-btn" data-toggle="${it.id}" title="预览">${svg(open ? "chevronUp" : "chevronDown")}</button>` : ""}
-          <a class="icon-btn" href="${gone ? "javascript:void(0)" : `/api/items/${it.id}/file`}" ${gone ? "" : `download="${escapeHtml(it.filename || "")}"`} title="${gone ? "已过期" : "下载"}">${svg("download")}</a>
+          <a class="icon-btn" href="/api/items/${it.id}/file" download="${escapeHtml(it.filename || "")}" title="下载">${svg("download")}</a>
           <button type="button" class="icon-btn" data-del="${it.id}" title="删除">${svg("close")}</button>
         </div>
       </div>

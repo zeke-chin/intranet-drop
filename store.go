@@ -119,9 +119,12 @@ func previewOf(body string) string {
 	return string(r[:160]) + "…"
 }
 
-func (s *Store) CreateText(body string, expireSec int64) (*Item, error) {
-	if expireSec < 1 {
-		expireSec = 3600
+func (s *Store) CreateText(body string, expireDays int) (*Item, error) {
+	if expireDays < 1 {
+		expireDays = 1
+	}
+	if expireDays > 365 {
+		expireDays = 365
 	}
 	now := time.Now().Unix()
 	it := &Item{
@@ -131,8 +134,8 @@ func (s *Store) CreateText(body string, expireSec int64) (*Item, error) {
 		Body:       body,
 		Size:       int64(len(body)),
 		CreatedAt:  now,
-		ExpiresAt:  now + expireSec,
-		ExpireDays: expireDaysOf(expireSec),
+		ExpiresAt:  now + int64(expireDays)*86400,
+		ExpireDays: expireDays,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -160,9 +163,12 @@ func sniffImage(filename, mime string) bool {
 	return false
 }
 
-func (s *Store) CreateFile(filename, mime string, expireSec int64, r io.Reader, sizeHint int64) (*Item, error) {
-	if expireSec < 1 {
-		expireSec = 3600
+func (s *Store) CreateFile(filename, mime string, expireDays int, r io.Reader, sizeHint int64) (*Item, error) {
+	if expireDays < 1 {
+		expireDays = 1
+	}
+	if expireDays > 365 {
+		expireDays = 365
 	}
 	kind := "file"
 	if sniffImage(filename, mime) {
@@ -195,8 +201,8 @@ func (s *Store) CreateFile(filename, mime string, expireSec int64, r io.Reader, 
 		Mime:       mime,
 		Size:       n,
 		CreatedAt:  now,
-		ExpiresAt:  now + expireSec,
-		ExpireDays: expireDaysOf(expireSec),
+		ExpiresAt:  now + int64(expireDays)*86400,
+		ExpireDays: expireDays,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -222,11 +228,10 @@ func likePattern(q string) string {
 func (s *Store) List(kind, sort, q string) ([]Item, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := time.Now().Unix()
 	var b strings.Builder
-	args := []any{now}
+	args := []any{}
 	b.WriteString(`SELECT id,kind,title,body,filename,mime,size,created_at,expires_at,expire_days
-		FROM items WHERE expires_at > ?`)
+		FROM items WHERE 1=1`)
 	if kind == "text" || kind == "image" || kind == "file" {
 		b.WriteString(` AND kind = ?`)
 		args = append(args, kind)
@@ -266,8 +271,8 @@ func (s *Store) Get(id string) (*Item, error) {
 	it := &Item{}
 	err := s.db.QueryRow(
 		`SELECT id,kind,title,body,filename,mime,size,created_at,expires_at,expire_days
-		 FROM items WHERE id = ? AND expires_at > ?`,
-		id, time.Now().Unix(),
+		 FROM items WHERE id = ?`,
+		id,
 	).Scan(&it.ID, &it.Kind, &it.Title, &it.Body, &it.Filename, &it.Mime, &it.Size, &it.CreatedAt, &it.ExpiresAt, &it.ExpireDays)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -290,34 +295,53 @@ func (s *Store) Delete(id string) (bool, error) {
 	return n > 0, nil
 }
 
-func (s *Store) Cleanup() (int, error) {
+func (s *Store) DiskUsage() (int64, error) {
+	var total int64
+	err := filepath.Walk(s.dir, func(_ string, info os.FileInfo, err error) error {
+		if err != nil || info == nil || info.IsDir() {
+			return nil
+		}
+		total += info.Size()
+		return nil
+	})
+	return total, err
+}
+
+func (s *Store) Cleanup(quota int64) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	used, err := s.DiskUsage()
+	if err != nil {
+		return nil, err
+	}
+	if quota > 0 && used <= quota {
+		return nil, nil
+	}
+
 	now := time.Now().Unix()
 	rows, err := s.db.Query(`SELECT id FROM items WHERE expires_at <= ?`, now)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var ids []string
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
-			return 0, err
+			return nil, err
 		}
 		ids = append(ids, id)
 	}
 	rows.Close()
 	if len(ids) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	for _, id := range ids {
 		_ = os.Remove(s.filePath(id))
 	}
-	res, err := s.db.Exec(`DELETE FROM items WHERE expires_at <= ?`, now)
-	if err != nil {
-		return 0, err
+	if _, err := s.db.Exec(`DELETE FROM items WHERE expires_at <= ?`, now); err != nil {
+		return nil, err
 	}
-	n, _ := res.RowsAffected()
-	return int(n), nil
+	return ids, nil
 }
