@@ -36,16 +36,43 @@ CGO_ENABLED=0 go build -ldflags="-s -w" -o intranet-drop .
 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" -o intranet-drop-arm64 .
 ```
 
-## Docker
+## Docker Compose
+
+镜像：`ghcr.io/zeke-chin/intranet-drop:latest`（含 `linux/amd64`、`linux/arm64`、`linux/arm/v7`，Docker 会按机器自动选）。
+
+1. 准备配置：
 
 ```bash
 cp .env.example .env
-docker compose up -d --build
 ```
 
-Compose 会读同目录 `.env`。`PORT` 只表示映射到宿主机的端口，容器内固定 8080。
+按需改 `.env`。Compose 会读同目录这份文件。其中 `PORT` 只表示映射到宿主机的端口，容器内固定 8080；`HOST` 和 `DATA_DIR` 在容器里会被覆盖成 `0.0.0.0` 和 `/data`。数据写在项目下的 `./data`。
 
-构建用 `golang:1.23-alpine`，运行用 `alpine`。
+2. 拉镜像并启动：
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+浏览器打开 `http://本机IP:8080`（或你在 `.env` 里改过的端口）。
+
+3. 常用命令：
+
+```bash
+docker compose logs -f      # 看日志
+docker compose ps           # 是否在跑
+docker compose pull && docker compose up -d   # 更新到最新镜像
+docker compose down         # 停止；./data 会保留
+```
+
+如果 `docker compose pull` 提示 unauthorized，先登录 GitHub Container Registry：
+
+```bash
+echo YOUR_GH_TOKEN | docker login ghcr.io -u YOUR_GITHUB_USER --password-stdin
+```
+
+也可以指定版本，把 `docker-compose.yml` 里的 `latest` 换成 tag，例如 `v0.1.0`。
 
 ## 致谢
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"os/signal"
@@ -45,6 +46,7 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]string{"ok": "1"})
 	})
 	mux.HandleFunc("GET /api/config", h.config)
+	mux.HandleFunc("GET /api/storage", h.storage)
 	mux.HandleFunc("GET /api/ws", h.ws)
 	mux.HandleFunc("GET /api/items", h.list)
 	mux.HandleFunc("POST /api/items", h.create)
@@ -110,7 +112,37 @@ type handler struct {
 }
 
 func (h *handler) config(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, h.cfg.Public())
+	out := h.cfg.Public()
+	out["storage"] = h.storageInfo()
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *handler) storage(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, h.storageInfo())
+}
+
+func (h *handler) storageInfo() map[string]any {
+	used, err := h.store.DiskUsage()
+	if err != nil {
+		used = 0
+	}
+	quota := h.cfg.DataQuota
+	pct := 0.0
+	if quota > 0 {
+		pct = float64(used) * 100 / float64(quota)
+		if pct > 100 {
+			pct = 100
+		}
+	}
+	return map[string]any{
+		"quota":   quota,
+		"used":    used,
+		"percent": math.Round(pct*10) / 10,
+	}
+}
+
+func (h *handler) publishStorage() {
+	h.hub.Broadcast("storage", h.storageInfo())
 }
 
 func (h *handler) list(w http.ResponseWriter, r *http.Request) {
@@ -212,6 +244,7 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		h.hub.Broadcast("receive", it)
 	}
 	h.reap("upload")
+	h.publishStorage()
 	writeJSON(w, http.StatusCreated, map[string]any{"items": created})
 }
 
@@ -226,6 +259,7 @@ func (h *handler) reap(reason string) {
 	}
 	if len(ids) > 0 {
 		slog.Info("cleaned expired", "n", len(ids), "reason", reason)
+		h.publishStorage()
 	}
 }
 
@@ -241,6 +275,7 @@ func (h *handler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.hub.Broadcast("revoke", map[string]string{"id": id})
+	h.publishStorage()
 	w.WriteHeader(http.StatusNoContent)
 }
 

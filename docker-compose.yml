@@ -1,6 +1,6 @@
 services:
   drop:
-    build: .
+    image: ghcr.io/zeke-chin/intranet-drop:latest
     container_name: intranet-drop
     restart: unless-stopped
     env_file: .env

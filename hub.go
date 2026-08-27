@@ -260,4 +260,5 @@ func (h *handler) ws(w http.ResponseWriter, r *http.Request) {
 		items = nil
 	}
 	c.emit("receiveMulti", items)
+	c.emit("storage", h.storageInfo())
 }

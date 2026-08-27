@@ -50,6 +50,7 @@
   const state = {
     route: "/",
     config: { version: "0.1.0", text: { limit: 16384 }, file: { expire: 1, chunk: 1048576, limit: 104857600, quota: 1073741824 } },
+    storage: { quota: 1073741824, used: 0, percent: 0 },
     items: [],
     devices: [],
     files: [],
@@ -148,9 +149,31 @@
     const limit = state.config.text.limit || 0;
     textCount.textContent = `${runeCount(textEl.value)} / ${limit}`;
     $("#fileLimitLabel").textContent = prettySize(state.config.file.limit || 0);
-    $("#quotaLabel").textContent = prettySize(state.config.file.quota || 0);
     $("#aboutVersion").textContent = state.config.version || "";
+    if (state.config.storage) applyStorage(state.config.storage);
     updateSendEnabled();
+  }
+
+  function applyStorage(data) {
+    if (!data) return;
+    state.storage = data;
+    const used = Number(data.used) || 0;
+    const quota = Number(data.quota) || state.config.file.quota || 0;
+    const pct = quota > 0 ? Math.min(100, Number(data.percent) || (used * 100 / quota)) : 0;
+    $("#usageUsed").textContent = prettySize(used);
+    $("#usageQuota").textContent = prettySize(quota);
+    $("#usagePct").textContent = (Math.round(pct * 10) / 10) + "%";
+    $("#usageBar").style.width = pct + "%";
+    const box = $("#usage");
+    box.classList.toggle("is-warn", pct >= 80 && pct < 95);
+    box.classList.toggle("is-full", pct >= 95);
+  }
+
+  async function loadStorage() {
+    try {
+      const res = await fetch("/api/storage");
+      if (res.ok) applyStorage(await res.json());
+    } catch {}
   }
 
   function updateSendEnabled() {
@@ -378,6 +401,8 @@
       if (ev === "config") {
         state.config = data;
         applyConfig();
+      } else if (ev === "storage") {
+        applyStorage(data);
       } else if (ev === "connect") {
         if (!state.devices.some((d) => d.id === data.id)) state.devices.push(data);
         renderDevices();
@@ -454,6 +479,7 @@
       updateSendEnabled();
       (data.items || []).forEach(upsertItem);
       renderList();
+      loadStorage();
       closeComposer();
     } catch (err) {
       toast(err.message || "发送失败");
@@ -476,6 +502,7 @@
       clearFiles();
       (data.items || []).forEach(upsertItem);
       renderList();
+      loadStorage();
       closeComposer();
     } catch (err) {
       toast(err.message || "发送失败");
@@ -543,6 +570,7 @@
       if (res.ok) {
         state.items = state.items.filter((x) => x.id !== del.dataset.del);
         renderList();
+        loadStorage();
         toast("已删除");
       } else toast("删除失败");
       return;
@@ -588,6 +616,6 @@
   renderQueue();
   renderList();
   renderDevices();
-  loadConfig().then(() => loadItems());
+  loadConfig().then(() => { loadItems(); loadStorage(); });
   connect();
 })();

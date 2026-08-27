@@ -60,7 +60,7 @@
                   <div class="dropzone__empty" id="fileEmpty">
                     <button type="button" class="btn btn--text" id="pickFile">
                       选择要发送的文件<span class="desk-only">（支持拖拽和 Ctrl+V 粘贴截图）</span>
-                      <small>单文件：<span id="fileLimitLabel">—</span> · 总容量：<span id="quotaLabel">—</span></small>
+                      <small>单文件限制：<span id="fileLimitLabel">—</span></small>
                     </button>
                     <input id="file" class="sr-only" type="file" multiple />
                   </div>
@@ -73,7 +73,16 @@
               </div>
             </div>
           </div>
-          <div class="received" id="received"></div>
+          <div class="board">
+            <div class="usage" id="usage">
+              <div class="usage__row">
+                <span>已用 <b id="usageUsed">—</b> / <span id="usageQuota">—</span></span>
+                <span class="usage__pct" id="usagePct">—</span>
+              </div>
+              <div class="usage__bar" aria-hidden="true"><i id="usageBar"></i></div>
+            </div>
+            <div class="received" id="received"></div>
+          </div>
         </div>
       </section>
 
