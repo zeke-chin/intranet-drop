@@ -38,7 +38,6 @@
   const sendTextBtn = $("#sendTextBtn");
   const sendFileBtn = $("#sendFileBtn");
   const dropzone = $("#dropzone");
-  const fileEmpty = $("#fileEmpty");
   const fileQueue = $("#fileQueue");
   const fileInput = $("#file");
   const progress = $("#progress");
@@ -54,7 +53,7 @@
     items: [],
     devices: [],
     files: [],
-    preview: "",
+    previews: [],
     ws: null,
     connecting: false,
     retry: 0,
@@ -187,54 +186,83 @@
 
   function renderQueue() {
     const has = state.files.length > 0;
-    fileEmpty.hidden = has;
     fileQueue.hidden = !has;
+    const label = $("#pickFileLabel");
+    if (has) {
+      label.textContent = "继续添加文件";
+    } else {
+      label.innerHTML = `选择要发送的文件<span class="desk-only">（支持拖拽和 Ctrl+V 粘贴截图）</span>`;
+    }
     if (!has) {
       fileQueue.innerHTML = "";
       updateSendEnabled();
       return;
     }
-    const first = state.files[0];
-    const extra = state.files.length > 1 ? ` 等 ${state.files.length} 个文件` : "";
     const total = state.files.reduce((a, f) => a + f.size, 0);
-    const vis = first.type.startsWith("image/") && state.preview
-      ? `<img src="${state.preview}" alt="">`
-      : `<span class="dropzone__ext">${escapeHtml(extOf(first.name))}</span>`;
+    const rows = state.files.map((f, i) => {
+      const vis = state.previews[i]
+        ? `<img src="${state.previews[i]}" alt="">`
+        : `<span class="dropzone__ext">${escapeHtml(extOf(f.name))}</span>`;
+      return `<div class="queue-item">
+        ${vis}
+        <div class="dropzone__meta">
+          <strong title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</strong>
+          <span>${prettySize(f.size)}</span>
+        </div>
+        <button type="button" class="icon-btn" data-remove="${i}" aria-label="去掉" style="color:#757575">${svg("close")}</button>
+      </div>`;
+    }).join("");
     fileQueue.innerHTML = `
-      ${vis}
-      <div class="dropzone__meta">
-        <strong title="${escapeHtml(first.name + extra)}">${escapeHtml(first.name)}${escapeHtml(extra)}</strong>
-        <span>${prettySize(total)}</span>
-      </div>
-      <button type="button" class="icon-btn" id="clearFiles" aria-label="去掉" style="color:#757575">${svg("close")}</button>
+      <div class="queue-list">${rows}</div>
+      <div class="queue-sum">共 ${state.files.length} 个 · ${prettySize(total)}</div>
     `;
-    $("#clearFiles").onclick = clearFiles;
     updateSendEnabled();
   }
 
+  function revokePreview(i) {
+    const url = state.previews[i];
+    if (url) URL.revokeObjectURL(url);
+  }
+
   function clearFiles() {
-    if (state.preview) URL.revokeObjectURL(state.preview);
-    state.preview = "";
+    state.previews.forEach((_, i) => revokePreview(i));
+    state.previews = [];
     state.files = [];
     renderQueue();
   }
 
+  function removeFile(i) {
+    if (i < 0 || i >= state.files.length) return;
+    revokePreview(i);
+    state.files.splice(i, 1);
+    state.previews.splice(i, 1);
+    renderQueue();
+  }
+
   function addFiles(list) {
-    const files = [...list].filter(Boolean);
-    if (!files.length) return;
-    if (files.some((f) => !f.size)) {
-      toast("不能发送空文件");
-      return;
-    }
+    const incoming = [...list].filter(Boolean);
+    if (!incoming.length) return;
     const limit = state.config.file.limit || 0;
-    if (limit && files.some((f) => f.size > limit)) {
-      toast(`文件大小超过限制（${prettySize(limit)}）`);
-      return;
+    const accepted = [];
+    let empty = false;
+    let oversized = false;
+    for (const f of incoming) {
+      if (!f.size) {
+        empty = true;
+        continue;
+      }
+      if (limit && f.size > limit) {
+        oversized = true;
+        continue;
+      }
+      accepted.push(f);
     }
-    clearFiles();
-    state.files = files;
-    if (files[0].type.startsWith("image/")) {
-      state.preview = URL.createObjectURL(files[0]);
+    if (empty) toast("不能发送空文件");
+    if (oversized) toast(`文件大小超过限制（${prettySize(limit)}）`);
+    if (!accepted.length) return;
+    for (const f of accepted) {
+      state.files.push(f);
+      state.previews.push(f.type.startsWith("image/") ? URL.createObjectURL(f) : "");
     }
     renderQueue();
   }
@@ -545,6 +573,10 @@
   sendFileBtn.onclick = sendFiles;
   $("#pickFile").onclick = () => fileInput.click();
   fileInput.onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+  fileQueue.onclick = (e) => {
+    const rm = e.target.closest("[data-remove]");
+    if (rm) removeFile(Number(rm.dataset.remove));
+  };
 
   dropzone.addEventListener("dragenter", (e) => { e.preventDefault(); dropzone.classList.add("is-drag"); });
   dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("is-drag"); });

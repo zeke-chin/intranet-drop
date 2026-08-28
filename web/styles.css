@@ -287,7 +287,8 @@ body {
   padding: 12px;
   min-height: 88px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   background: #fff;
 }
 .dropzone.is-drag {
@@ -297,10 +298,33 @@ body {
 .dropzone__empty { width: 100%; }
 .dropzone__queue {
   width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.queue-list {
+  max-height: 240px;
+  overflow: auto;
+}
+.queue-item {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
+  padding: 4px 0;
+}
+.queue-item + .queue-item { border-top: 1px solid var(--div); }
+.queue-item .icon-btn {
+  width: 40px;
+  height: 40px;
+  color: #757575;
+}
+.queue-item .icon-btn:hover { background: var(--hover); }
+.queue-sum {
+  font-size: 12px;
+  color: var(--secondary);
+  padding: 4px 4px 8px;
 }
 .dropzone__queue img, .dropzone__ext {
   width: 40px;

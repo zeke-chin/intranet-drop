@@ -57,14 +57,14 @@
               <div class="send-block" id="sendFile">
                 <h2 class="headline">发送文件</h2>
                 <div class="dropzone" id="dropzone">
+                  <div class="dropzone__queue" id="fileQueue" hidden></div>
                   <div class="dropzone__empty" id="fileEmpty">
                     <button type="button" class="btn btn--text" id="pickFile">
-                      选择要发送的文件<span class="desk-only">（支持拖拽和 Ctrl+V 粘贴截图）</span>
+                      <span id="pickFileLabel">选择要发送的文件<span class="desk-only">（支持拖拽和 Ctrl+V 粘贴截图）</span></span>
                       <small>单文件限制：<span id="fileLimitLabel">—</span></small>
                     </button>
                     <input id="file" class="sr-only" type="file" multiple />
                   </div>
-                  <div class="dropzone__queue" id="fileQueue" hidden></div>
                 </div>
                 <div class="progress" id="progress" hidden><i></i></div>
                 <div class="send-block__actions">
