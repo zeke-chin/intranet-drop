@@ -67,6 +67,43 @@
     toastEl._t = setTimeout(() => { toastEl.hidden = true; }, 2200);
   }
 
+  async function copyText(text) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {
+        // Try the compatibility path when clipboard permission is denied.
+      }
+    }
+
+    // LAN HTTP pages cannot use the Clipboard API.
+    const active = document.activeElement;
+    const selection = window.getSelection();
+    const ranges = [];
+    for (let i = 0; selection && i < selection.rangeCount; i++) {
+      ranges.push(selection.getRangeAt(i).cloneRange());
+    }
+    const input = document.createElement("textarea");
+    input.value = text;
+    input.readOnly = true;
+    input.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none;font-size:16px;";
+    document.body.appendChild(input);
+    try {
+      input.focus({ preventScroll: true });
+      input.select();
+      input.setSelectionRange(0, input.value.length);
+      if (!document.execCommand("copy")) throw new Error("Copy failed");
+    } finally {
+      input.remove();
+      active?.focus({ preventScroll: true });
+      if (selection) {
+        selection.removeAllRanges();
+        ranges.forEach((range) => selection.addRange(range));
+      }
+    }
+  }
+
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -611,8 +648,12 @@
     if (copy) {
       const it = state.items.find((x) => x.id === copy.dataset.copy);
       if (!it) return;
-      await navigator.clipboard.writeText(it.body || "");
-      toast("复制成功");
+      try {
+        await copyText(it.body || "");
+        toast("复制成功");
+      } catch {
+        toast("复制失败，请展开文本后手动选择复制");
+      }
       return;
     }
     const tog = e.target.closest("[data-toggle]");
